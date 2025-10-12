@@ -52,8 +52,17 @@ export function createWalkAnimation(skeleton, hipPos, markerPositions) {
     const eHipForward = new THREE.Euler(0, 0, hipFlexion);
     const eHipBack = new THREE.Euler(0, 0, hipExtension);
     const eHipNeutral = new THREE.Euler(0, 0, 0);
-    const eHipSwing = new THREE.Euler(0, 0, hipFlexion * 0.5, 'XYZ'); // Mid-swing pose
-    eHipSwing.multiply(new THREE.Euler(hipAbduction, 0, 0)); // Add abduction
+    
+    // For mid-swing pose, we combine forward swing with abduction (outward rotation).
+    // This must be done with Quaternions.
+    const eHipSwingOnly = new THREE.Euler(0, 0, hipFlexion * 0.5, 'XYZ');
+    const qHipSwingOnly = new THREE.Quaternion().setFromEuler(eHipSwingOnly);
+
+    const eHipAbduction = new THREE.Euler(hipAbduction, 0, 0, 'XYZ');
+    const qHipAbduction = new THREE.Quaternion().setFromEuler(eHipAbduction);
+
+    // Combine swing and abduction. The order matters: swing first, then abduct.
+    const qHipSwing = qHipSwingOnly.multiply(qHipAbduction);
 
     const eKneeStraight = new THREE.Euler(0, 0, 0);
     const eKneeBent = new THREE.Euler(0, 0, -kneeFlexion);
@@ -67,7 +76,7 @@ export function createWalkAnimation(skeleton, hipPos, markerPositions) {
     const qHipFwd = new THREE.Quaternion().setFromEuler(eHipForward);
     const qHipBack = new THREE.Quaternion().setFromEuler(eHipBack);
     const qHipNeutral = new THREE.Quaternion().setFromEuler(eHipNeutral);
-    const qHipSwing = new THREE.Quaternion().setFromEuler(eHipSwing);
+    // qHipSwing is already defined above
 
 
     const qKneeStraight = new THREE.Quaternion().setFromEuler(eKneeStraight);
