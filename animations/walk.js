@@ -45,24 +45,30 @@ export function createWalkAnimation(skeleton, hipPos, markerPositions) {
     const kneeFlexion = Math.PI / 2.5; // Max knee bend during swing (72 deg)
     const ankleFlexion = Math.PI / 18; // Ankle bend up (10 deg)
     const ankleExtension = -Math.PI / 12; // Ankle bend down (-15 deg)
+    const hipAbduction = -Math.PI / 36; // Slight outward hip rotation for knee clearance
 
     // Euler angles for key poses
-    const eHipForward = new THREE.Euler(hipFlexion, 0, 0);
-    const eHipBack = new THREE.Euler(hipExtension, 0, 0);
+    // Switched rotation from X-axis to Z-axis for forward motion
+    const eHipForward = new THREE.Euler(0, 0, hipFlexion);
+    const eHipBack = new THREE.Euler(0, 0, hipExtension);
     const eHipNeutral = new THREE.Euler(0, 0, 0);
+    const eHipSwing = new THREE.Euler(0, 0, hipFlexion * 0.5, 'XYZ'); // Mid-swing pose
+    eHipSwing.multiply(new THREE.Euler(hipAbduction, 0, 0)); // Add abduction
 
     const eKneeStraight = new THREE.Euler(0, 0, 0);
-    const eKneeBent = new THREE.Euler(kneeFlexion, 0, 0);
-    const eKneeSlightlyBent = new THREE.Euler(kneeFlexion * 0.2, 0, 0);
+    const eKneeBent = new THREE.Euler(0, 0, -kneeFlexion);
+    const eKneeSlightlyBent = new THREE.Euler(0, 0, -kneeFlexion * 0.2);
 
     const eAnkleNeutral = new THREE.Euler(0, 0, 0);
-    const eAnkleUp = new THREE.Euler(ankleFlexion, 0, 0);
-    const eAnkleDown = new THREE.Euler(ankleExtension, 0, 0);
+    const eAnkleUp = new THREE.Euler(0, 0, -ankleFlexion);
+    const eAnkleDown = new THREE.Euler(0, 0, ankleExtension);
 
     // Quaternions from Eulers
     const qHipFwd = new THREE.Quaternion().setFromEuler(eHipForward);
     const qHipBack = new THREE.Quaternion().setFromEuler(eHipBack);
     const qHipNeutral = new THREE.Quaternion().setFromEuler(eHipNeutral);
+    const qHipSwing = new THREE.Quaternion().setFromEuler(eHipSwing);
+
 
     const qKneeStraight = new THREE.Quaternion().setFromEuler(eKneeStraight);
     const qKneeBent = new THREE.Quaternion().setFromEuler(eKneeBent);
@@ -79,7 +85,7 @@ export function createWalkAnimation(skeleton, hipPos, markerPositions) {
     // 0.75s: L mid-swing (knee bent) | R mid-stance (supporting)
     // 1.0s: L heel strike again
     walkTracks.push(new THREE.QuaternionKeyframeTrack(`${hipL.name}.quaternion`, walkTimes, [
-        ...qHipFwd.toArray(), ...qHipNeutral.toArray(), ...qHipBack.toArray(), ...qHipBack.clone().slerp(qHipFwd, 0.5).toArray(), ...qHipFwd.toArray()
+        ...qHipFwd.toArray(), ...qHipNeutral.toArray(), ...qHipBack.toArray(), ...qHipSwing.toArray(), ...qHipFwd.toArray()
     ], interpolation));
     walkTracks.push(new THREE.QuaternionKeyframeTrack(`${kneeL.name}.quaternion`, walkTimes, [
         ...qKneeStraight.toArray(), ...qKneeSlightlyBent.toArray(), ...qKneeSlightlyBent.toArray(), ...qKneeBent.toArray(), ...qKneeStraight.toArray()
@@ -90,7 +96,7 @@ export function createWalkAnimation(skeleton, hipPos, markerPositions) {
 
     // Right Leg Keyframes (Offset by 0.5s from left leg)
     walkTracks.push(new THREE.QuaternionKeyframeTrack(`${hipR.name}.quaternion`, walkTimes, [
-        ...qHipBack.toArray(), ...qHipBack.clone().slerp(qHipFwd, 0.5).toArray(), ...qHipFwd.toArray(), ...qHipNeutral.toArray(), ...qHipBack.toArray()
+        ...qHipBack.toArray(), ...qHipSwing.toArray(), ...qHipFwd.toArray(), ...qHipNeutral.toArray(), ...qHipBack.toArray()
     ], interpolation));
     walkTracks.push(new THREE.QuaternionKeyframeTrack(`${kneeR.name}.quaternion`, walkTimes, [
         ...qKneeSlightlyBent.toArray(), ...qKneeBent.toArray(), ...qKneeStraight.toArray(), ...qKneeSlightlyBent.toArray(), ...qKneeSlightlyBent.toArray()
@@ -105,27 +111,38 @@ export function createWalkAnimation(skeleton, hipPos, markerPositions) {
     const qDownR = makeArmDownQuaternion(markerPositions, 'right_shoulder', 'right_elbow');
 
     const armSwingAngle = Math.PI / 12; // 15 degrees
-    const qSwingL_Forward = new THREE.Quaternion().setFromEuler(new THREE.Euler(armSwingAngle, 0, 0));
-    const qSwingL_Back = new THREE.Quaternion().setFromEuler(new THREE.Euler(-armSwingAngle, 0, 0));
-    const qSwingR_Forward = new THREE.Quaternion().setFromEuler(new THREE.Euler(armSwingAngle, 0, 0));
-    const qSwingR_Back = new THREE.Quaternion().setFromEuler(new THREE.Euler(-armSwingAngle, 0, 0));
+    const armAbduction = Math.PI / 18; // 10 degrees outward to prevent clipping
+    
+    // Create base rotation for abducted (outward) arms
+    const qAbductL = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -armAbduction));
+    const qAbductR = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, armAbduction));
+    
+    // The final "arms down" pose will be slightly out from the body
+    const qDownAbductedL = qAbductL.clone().multiply(qDownL);
+    const qDownAbductedR = qAbductR.clone().multiply(qDownR);
+    
+    // Swing rotations are now applied relative to this abducted pose
+    const qSwingL_Forward = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -armSwingAngle));
+    const qSwingL_Back = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, armSwingAngle));
+    const qSwingR_Forward = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -armSwingAngle));
+    const qSwingR_Back = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, armSwingAngle));
 
     // Right arm swings forward with left leg
     walkTracks.push(new THREE.QuaternionKeyframeTrack(`${shoulderR.name}.quaternion`, walkTimes, [
-        ...qSwingR_Forward.clone().multiply(qDownR).toArray(),
-        ...qDownR.toArray(),
-        ...qSwingR_Back.clone().multiply(qDownR).toArray(),
-        ...qDownR.toArray(),
-        ...qSwingR_Forward.clone().multiply(qDownR).toArray(),
+        ...qSwingR_Forward.clone().multiply(qDownAbductedR).toArray(),
+        ...qDownAbductedR.toArray(),
+        ...qSwingR_Back.clone().multiply(qDownAbductedR).toArray(),
+        ...qDownAbductedR.toArray(),
+        ...qSwingR_Forward.clone().multiply(qDownAbductedR).toArray(),
     ], interpolation));
 
     // Left arm swings opposite
     walkTracks.push(new THREE.QuaternionKeyframeTrack(`${shoulderL.name}.quaternion`, walkTimes, [
-        ...qSwingL_Back.clone().multiply(qDownL).toArray(),
-        ...qDownL.toArray(),
-        ...qSwingL_Forward.clone().multiply(qDownL).toArray(),
-        ...qDownL.toArray(),
-        ...qSwingL_Back.clone().multiply(qDownL).toArray(),
+        ...qSwingL_Back.clone().multiply(qDownAbductedL).toArray(),
+        ...qDownAbductedL.toArray(),
+        ...qSwingL_Forward.clone().multiply(qDownAbductedL).toArray(),
+        ...qDownAbductedL.toArray(),
+        ...qSwingL_Back.clone().multiply(qDownAbductedL).toArray(),
     ], interpolation));
 
     // Slight elbow bends during walk
