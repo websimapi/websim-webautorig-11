@@ -79,7 +79,7 @@ export function createWalkAnimation(skeleton, hipPos, markerPositions) {
     // 0.75s: L mid-swing (knee bent) | R mid-stance (supporting)
     // 1.0s: L heel strike again
     walkTracks.push(new THREE.QuaternionKeyframeTrack(`${hipL.name}.quaternion`, walkTimes, [
-        ...qHipFwd.toArray(), ...qHipNeutral.toArray(), ...qHipBack.toArray(), ...qHipBack.clone().lerp(qHipFwd, 0.5).toArray(), ...qHipFwd.toArray()
+        ...qHipFwd.toArray(), ...qHipNeutral.toArray(), ...qHipBack.toArray(), ...qHipBack.clone().slerp(qHipFwd, 0.5).toArray(), ...qHipFwd.toArray()
     ], interpolation));
     walkTracks.push(new THREE.QuaternionKeyframeTrack(`${kneeL.name}.quaternion`, walkTimes, [
         ...qKneeStraight.toArray(), ...qKneeSlightlyBent.toArray(), ...qKneeSlightlyBent.toArray(), ...qKneeBent.toArray(), ...qKneeStraight.toArray()
@@ -90,7 +90,7 @@ export function createWalkAnimation(skeleton, hipPos, markerPositions) {
 
     // Right Leg Keyframes (Offset by 0.5s from left leg)
     walkTracks.push(new THREE.QuaternionKeyframeTrack(`${hipR.name}.quaternion`, walkTimes, [
-        ...qHipBack.toArray(), ...qHipBack.clone().lerp(qHipFwd, 0.5).toArray(), ...qHipFwd.toArray(), ...qHipNeutral.toArray(), ...qHipBack.toArray()
+        ...qHipBack.toArray(), ...qHipBack.clone().slerp(qHipFwd, 0.5).toArray(), ...qHipFwd.toArray(), ...qHipNeutral.toArray(), ...qHipBack.toArray()
     ], interpolation));
     walkTracks.push(new THREE.QuaternionKeyframeTrack(`${kneeR.name}.quaternion`, walkTimes, [
         ...qKneeSlightlyBent.toArray(), ...qKneeBent.toArray(), ...qKneeStraight.toArray(), ...qKneeSlightlyBent.toArray(), ...qKneeSlightlyBent.toArray()
